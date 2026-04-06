@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="UTF-8">
+<title>NOXSTUDIO</title>
+<style>
+body{background:#111;color:white;text-align:center;font-family:Arial;margin:0;padding:0;}
+input,button{padding:10px;margin:5px;border:none;border-radius:5px}
+button{background:#00ffcc;cursor:pointer}
+.hidden{display:none}
+hr{border:1px solid #444;margin:10px 0;}
+#adminPanel, #employeePanel{padding:20px;}
+</style>
+</head>
+<body>
+
+<h1>NOXSTUDIO</h1>
+
+<!-- واجهة الموظف -->
+<div id="employeePanel">
+<h2>تسجيل الدخول</h2>
+<input id="name" placeholder="اسمك الثلاثي"><br>
+<input id="reason" placeholder="سبب الدخول"><br>
+<button onclick="nextStep()">تم</button>
+</div>
+
+<div id="step2" class="hidden">
+<h3>كم عمرك؟</h3>
+<input id="age" type="number"><br>
+<button onclick="submitRequest()">تم</button>
+</div>
+
+<div id="msg"></div>
+
+<!-- واجهة الإدارة -->
+<div id="adminPanel" class="hidden">
+<h1>لوحة الإدارة</h1>
+<div id="data"></div>
+</div>
+
+<script>
+// 🔐 حماية الأطفال والحظر العام
+if(localStorage.getItem("ban") === "yes"){
+    document.body.innerHTML="❌ تم حظرك نهائيًا";
+}
+
+// 👣 خطوة الانتقال للسن
+function nextStep(){
+    document.getElementById("employeePanel").classList.add("hidden");
+    document.getElementById("step2").classList.remove("hidden");
+}
+
+// 📤 إرسال الطلب
+function submitRequest(){
+    let age = document.getElementById("age").value;
+    if(age <= 10){
+        localStorage.setItem("ban","yes");
+        document.body.innerHTML="❌ لا يمكنك الدخول";
+        return;
+    }
+    let data = {
+        name: document.getElementById("name").value,
+        reason: document.getElementById("reason").value,
+        age: age,
+        status: "pending"
+    };
+    let all = JSON.parse(localStorage.getItem("طلبات") || "[]");
+    all.push(data);
+    localStorage.setItem("طلبات", JSON.stringify(all));
+
+    document.getElementById("step2").classList.add("hidden");
+    document.getElementById("msg").innerHTML="⏳ تم إرسال طلبك، انتظر الموافقة";
+
+    followStatus();
+}
+
+// ⏱ متابعة حالة الطلب
+function followStatus(){
+    let interval = setInterval(()=>{
+        let all = JSON.parse(localStorage.getItem("طلبات") || "[]");
+        let last = all[all.length-1];
+        if(last.status === "accepted"){ alert("✅ تم قبولك!"); clearInterval(interval);}
+        if(last.status === "rejected"){ alert("❌ تم رفضك"); clearInterval(interval);}
+        if(last.status === "banned"){ alert("⛔ تم حظرك من الإدارة"); clearInterval(interval);}
+        if(last.message){ alert(`📧 رسالة: ${last.message}`); clearInterval(interval);}
+    },3000);
+}
+
+// 🛡️ فتح واجهة الإدارة
+function openAdminPanel(){
+    let email = prompt("ادخل بريد الإدارة");
+    if(email !== "NOXSTUDIO15@gmail.com"){ alert("❌ ممنوع الدخول"); return; }
+    document.getElementById("employeePanel").classList.add("hidden");
+    document.getElementById("step2").classList.add("hidden");
+    document.getElementById("msg").innerHTML="";
+    document.getElementById("adminPanel").classList.remove("hidden");
+    loadData();
+}
+
+// تحميل البيانات وعرضها
+function loadData(){
+    let container = document.getElementById("data");
+    container.innerHTML="";
+    let all = JSON.parse(localStorage.getItem("طلبات") || "[]");
+    if(all.length===0){ container.innerHTML="📭 لا يوجد طلبات"; return; }
+
+    all.forEach((d,i)=>{
+        let div = document.createElement("div");
+        div.innerHTML = `
+            <p>👤 ${d.name}</p>
+            <p>📄 سبب الدخول: ${d.reason}</p>
+            <p>🎂 العمر: ${d.age}</p>
+            <p>📌 الحالة: ${d.status || "معلق"}</p>
+            <button onclick="accept(${i})">✅ قبول</button>
+            <button onclick="reject(${i})">❌ رفض</button>
+            <button onclick="sendMsg(${i})">✉️ رسالة</button>
+            <button onclick="ban(${i})">⛔ حظر نهائي</button>
+            <hr>
+        `;
+        container.appendChild(div);
+    });
+}
+
+// ✅ قبول
+function accept(i){
+    let all = JSON.parse(localStorage.getItem("طلبات") || "[]");
+    all[i].status="accepted";
+    localStorage.setItem("طلبات", JSON.stringify(all));
+    alert("✅ تم القبول");
+    loadData();
+}
+
+// ❌ رفض
+function reject(i){
+    let all = JSON.parse(localStorage.getItem("طلبات") || "[]");
+    all[i].status="rejected";
+    localStorage.setItem("طلبات", JSON.stringify(all));
+    alert("❌ تم الرفض");
+    loadData();
+}
+
+// ✉️ إرسال رسالة
+function sendMsg(i){
+    let msg = prompt("اكتب الرسالة للموظف");
+    if(!msg) return;
+    let all = JSON.parse(localStorage.getItem("طلبات") || "[]");
+    all[i].message = msg;
+    localStorage.setItem("طلبات", JSON.stringify(all));
+    alert(`📧 تم إرسال الرسالة: ${msg}`);
+    loadData();
+}
+
+// ⛔ حظر نهائي
+function ban(i){
+    let all = JSON.parse(localStorage.getItem("طلبات") || "[]");
+    all[i].status="banned";
+    localStorage.setItem("طلبات", JSON.stringify(all));
+    localStorage.setItem("ban","yes");
+    alert("⛔ تم الحظر النهائي");
+    loadData();
+}
+
+// زر الدخول للإدارة
+let adminBtn = document.createElement("button");
+adminBtn.textContent = "💼 دخول الإدارة";
+adminBtn.onclick = openAdminPanel;
+document.body.insertBefore(adminBtn, document.body.firstChild);
+</script>
+
+</body>
+</html>
